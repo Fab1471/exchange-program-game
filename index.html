@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Exchange Quest</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation}
+body{margin:0;background:#14183a;font-family:"Trebuchet MS",system-ui,sans-serif;color:#fff;height:100dvh;display:flex;overflow:hidden;user-select:none}
+#wrap{position:relative;width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9;margin:auto}
+canvas{width:100%;height:100%;display:block;border-radius:10px}
+#ui{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(14,18,52,.86);padding:2%;border-radius:10px}
+.box{background:#fffaf0;color:#14183a;border-radius:18px;padding:18px 22px;max-width:520px;width:100%;max-height:100%;overflow:auto;border:4px solid #ffc83d}
+.box h2{margin:0 0 8px;font-size:22px}.box p{margin:6px 0 10px;line-height:1.4}.box small{display:block;margin-top:8px;color:#555;line-height:1.5}
+.opt{display:block;width:100%;margin:7px 0;padding:11px 14px;font:inherit;font-size:16px;text-align:left;border:2px solid #14183a;border-radius:12px;background:#eef0ff;color:#14183a;cursor:pointer}
+.opt:hover{background:#dfe3ff}.ok{background:#7ddc8a!important}.bad{background:#ff9a9a!important}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.grid span{background:#eef0ff;border-radius:8px;padding:6px 8px;font-size:14px}
+#t{position:absolute;top:9%;left:50%;transform:translateX(-50%);background:#ffc83d;color:#14183a;font-weight:bold;padding:7px 16px;border-radius:20px;display:none;white-space:nowrap}
+#tb{position:absolute;top:2%;right:2%;display:flex;gap:6px}
+#tb button,#tc button{font-size:20px;width:48px;height:48px;border-radius:50%;border:3px solid #fff;background:rgba(20,24,58,.75);color:#fff}
+#tc{position:absolute;left:2%;right:2%;bottom:3%;display:none;justify-content:space-between;pointer-events:none}
+#tc div{display:flex;gap:8px;pointer-events:auto}#tc button{width:58px;height:58px}
+@media(pointer:coarse){#tc{display:flex}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c" width="960" height="540"></canvas>
+<div id="t"></div>
+<div id="tb"><button onclick="bagView()" aria-label="Mochila">🎒</button><button onclick="menu()" aria-label="Menu">☰</button></div>
+<div id="tc"><div><button data-k="l">◀</button><button data-k="r">▶</button><button data-k="s">⬇</button></div><div><button data-k="run">⚡</button><button data-k="e">💬</button><button data-k="j">⬆</button></div></div>
+<div id="ui"></div>
+</div>
+<script>
+/* ===== DESTINOS: edite aqui para criar novos lugares =====
+ n: nome | sky: cor do céu | fases: lugares
+ fase: l=lugar, sign=placa, npc=personagem, w=[[inglês,português]...] (4 palavras),
+ q=pergunta, o=opções (a primeira é a correta, o jogo embaralha) */
+const DEST=[
+{n:"Londres 🇬🇧",sky:"#b5d3f0",fases:[
+{l:"Check-in",sign:"CHECK-IN  FLIGHT BA249",npc:"🧑‍✈️",w:[["suitcase","mala"],["ticket","passagem"],["luggage","bagagem"],["passport","passaporte"]],q:"Atendente: “Good morning! May I see your passport and ticket, please?” O que ela quer ver?",o:["Passaporte e passagem","Mala e casaco","Celular e carteira"]},
+{l:"Painel de embarque",sign:"DEPARTURES  LONDON  BA249  GATE 12  ON TIME",npc:"🧑‍💼",w:[["departure","partida"],["flight","voo"],["delayed","atrasado"],["boarding","embarque"]],q:"Passageiro: “Excuse me, which gate is the flight to London?” Olhando o painel, responda:",o:["It’s Gate 12.","It’s Gate 21.","It’s Gate 2."]},
+{l:"Portão",sign:"GATE 12  BOARDING NOW",npc:"💁",w:[["gate","portão"],["seat","assento"],["boarding pass","cartão de embarque"],["window","janela"]],q:"Atendente: “Boarding pass, please. Your seat is 14A, by the window.” Onde você vai sentar?",o:["Perto da janela","No corredor","Na saída de emergência"]},
+{l:"Chegada e alfândega",sign:"WELCOME TO LONDON  CUSTOMS",npc:"👮",w:[["arrival","chegada"],["customs","alfândega"],["visit","visita"],["exchange","intercâmbio"]],q:"Oficial: “What is the purpose of your visit?” Qual é a melhor resposta?",o:["I’m here for an exchange program.","I’m hungry.","I like blue."]},
+{l:"Metrô de Londres",sign:"LONDON UNDERGROUND  MIND THE GAP",npc:"🧑‍🔧",out:1,bg:"🚇",w:[["tube","metrô"],["line","linha"],["Oyster card","cartão de transporte"],["mind the gap","cuidado com o vão"]],q:"Funcionário: “Mind the gap!” O que isso significa?",o:["Cuidado com o vão entre o trem e a plataforma","Pegue o trem azul","Compre um bilhete"]},
+{l:"Big Ben",sign:"WESTMINSTER  BIG BEN",npc:"🧑‍🎨",out:1,bg:"🕰️",w:[["clock","relógio"],["tower","torre"],["bridge","ponte"],["river","rio"]],q:"Turista: “How do I get to Big Ben?” — “Go straight and turn left at the river.” O que fazer?",o:["Seguir reto e virar à esquerda no rio","Virar à direita no metrô","Voltar ao aeroporto"]},
+{l:"London Eye",sign:"LONDON EYE  RIVER THAMES",npc:"🧑‍💼",out:1,bg:"🎡",w:[["wheel","roda"],["view","vista"],["ticket office","bilheteria"],["queue","fila"]],q:"“How much is a ticket?” — “It’s thirty pounds.” Quanto custa?",o:["30 libras","13 libras","3 libras"]},
+{l:"Palácio de Buckingham",sign:"BUCKINGHAM PALACE  CHANGING OF THE GUARD",npc:"💂",out:1,bg:"🏰",w:[["palace","palácio"],["guard","guarda"],["fence","grade"],["crowd","multidão"]],q:"Guarda: “Please stand behind the fence.” O que ele pede?",o:["Ficar atrás da grade","Entrar no palácio","Tirar foto de perto"]},
+{l:"Tower Bridge",sign:"TOWER BRIDGE  END OF THE TOUR",npc:"🧑‍🎤",out:1,bg:"🌉",w:[["souvenir","lembrança"],["photo","foto"],["postcard","cartão-postal"],["goodbye","tchau"]],q:"Turista: “Could you take a photo of us, please?” O que ele pede?",o:["Que você tire uma foto deles","Que você compre um cartão-postal","Que você mostre o caminho"]}]},
+{n:"Austrália 🇦🇺",sky:"#ffd89b",fases:[
+{l:"Chegada",sign:"WELCOME TO SYDNEY",npc:"🧑‍✈️",w:[["welcome","bem-vindo"],["airport","aeroporto"],["shuttle","transfer"],["map","mapa"]],q:"“Excuse me, where is the shuttle bus?” — “It’s outside, next to the exit.” Onde fica?",o:["Do lado de fora, perto da saída","No banheiro","No avião"]},
+{l:"Estação de trem",sign:"TRAIN  CITY CENTRE  PLATFORM 3",npc:"🧑‍🔧",w:[["train","trem"],["platform","plataforma"],["ticket machine","máquina de bilhetes"],["left","esquerda"]],q:"“The train to the city is on platform 3.” Em qual plataforma?",o:["Plataforma 3","Plataforma 13","Plataforma 30"]},
+{l:"Café na praia",sign:"BEACH CAFÉ  MENU",npc:"🧑‍🍳",w:[["menu","cardápio"],["order","pedido"],["juice","suco"],["bill","conta"]],q:"Garçom: “Can I take your order?” Qual é a melhor resposta?",o:["I’d like a juice, please.","I’m a juice.","Yes, the bill is blue."]}]},
+{n:"Nova York 🇺🇸",sky:"#c9b6e8",fases:[
+{l:"Táxi",sign:"TAXI  MANHATTAN",npc:"🧑‍✈️",w:[["taxi","táxi"],["driver","motorista"],["street","rua"],["corner","esquina"]],q:"Motorista: “Where to?” Qual é a melhor resposta?",o:["To the Hotel Central, please.","I like taxis.","Two juices."]},
+{l:"Hotel",sign:"HOTEL CENTRAL  RECEPTION",npc:"🧑‍💼",w:[["reservation","reserva"],["key","chave"],["floor","andar"],["elevator","elevador"]],q:"“Your room is on the fifth floor. The elevator is on your right.” O que fazer?",o:["Pegar o elevador à direita","Descer a escada à esquerda","Sair do hotel"]},
+{l:"Metrô",sign:"SUBWAY  DOWNTOWN",npc:"🧑‍🎤",w:[["subway","metrô"],["station","estação"],["stop","parada"],["downtown","centro"]],q:"“Take the train to the next stop.” O que isso quer dizer?",o:["Ir até a próxima parada","Voltar à estação anterior","Ficar no mesmo lugar"]}]},
+{n:"Canadá 🇨🇦",sky:"#bfe3f5",fases:[
+{l:"Imigração",sign:"WELCOME TO TORONTO  IMMIGRATION",npc:"👮",w:[["immigration","imigração"],["visa","visto"],["stay","ficar"],["week","semana"]],q:"Oficial: “How long will you stay?” — “Two weeks.” Quanto tempo?",o:["Duas semanas","Dois dias","Dois anos"]},
+{l:"CN Tower",sign:"CN TOWER  TORONTO",npc:"🧑‍💼",out:1,bg:"🗼",w:[["tower","torre"],["elevator","elevador"],["top","topo"],["city","cidade"]],q:"“The elevator goes to the top in one minute.” Quanto tempo leva?",o:["Um minuto","Uma hora","Dez minutos"]},
+{l:"Café",sign:"COFFEE SHOP  HOT CHOCOLATE",npc:"🧑‍🍳",bg:"☕",w:[["coffee","café"],["hot chocolate","chocolate quente"],["cold","frio"],["thanks","obrigado"]],q:"Atendente: “It’s very cold today! Would you like a hot drink?” Melhor resposta:",o:["Yes, a hot chocolate, please.","No, I’m a cold.","The tower is big."]},
+{l:"Cataratas do Niágara",sign:"NIAGARA FALLS  VIEWPOINT",npc:"🧑‍🎤",out:1,bg:"🌊",w:[["waterfall","cachoeira"],["boat","barco"],["raincoat","capa de chuva"],["wet","molhado"]],q:"Guia: “Put on your raincoat. You will get wet!” O que fazer?",o:["Vestir a capa de chuva","Tirar o casaco","Ficar em casa"]}]},
+{n:"Filipinas 🇵🇭",sky:"#9fe3d4",fases:[
+{l:"Chegada",sign:"WELCOME TO MANILA",npc:"🧑‍✈️",w:[["welcome","bem-vindo"],["arrival","chegada"],["exit","saída"],["bag","bolsa"]],q:"“Welcome to the Philippines! The exit is on your left.” Onde é a saída?",o:["À esquerda","À direita","Atrás de você"]},
+{l:"Jeepney",sign:"JEEPNEY  MANILA STREETS",npc:"🧑‍🔧",out:1,bg:"🚌",w:[["jeepney","jipe típico"],["fare","tarifa"],["driver","motorista"],["pay","pagar"]],q:"Motorista: “Pay the fare, please. It is twenty pesos.” O que ele pede?",o:["Pagar a tarifa de 20 pesos","Descer do jeepney","Pegar um táxi"]},
+{l:"Mercado",sign:"FRESH MARKET  MANGOES",npc:"🧑‍🍳",out:1,bg:"🥭",w:[["mango","manga"],["fresh","fresco"],["cheap","barato"],["market","mercado"]],q:"Vendedor: “Fresh mangoes! Only fifty pesos.” O que ele diz?",o:["As mangas são frescas e custam 50 pesos","As mangas estão estragadas","As mangas são de graça"]},
+{l:"Praia de Palawan",sign:"PALAWAN  ISLAND HOPPING",npc:"🧑‍🎤",out:1,bg:"🏝️",w:[["island","ilha"],["beach","praia"],["sunscreen","protetor solar"],["swim","nadar"]],q:"Guia: “Use sunscreen before you swim.” O que fazer antes de nadar?",o:["Passar protetor solar","Comer manga","Pegar o jeepney"]}]}
+];
+
+const C=document.getElementById('c'),X=C.getContext('2d'),W=960,H=540,GR=440,L=2600;
+const $=id=>document.getElementById(id);
+const sh=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+const ALL=DEST.flatMap(d=>d.fases.flatMap(f=>f.w));
+let K={},G=null,ov=null,T=0,bag={},tt,qs,rq,rs;
+try{bag=JSON.parse(localStorage.getItem('xq')||'{}')}catch(e){}
+const sv=()=>{try{localStorage.setItem('xq',JSON.stringify(bag))}catch(e){}};
+
+/* ===== controles ===== */
+const map={a:'l',arrowleft:'l',d:'r',arrowright:'r',w:'j',arrowup:'j',' ':'j',s:'s',arrowdown:'s',c:'s',control:'s',shift:'run',e:'e',enter:'e'};
+onkeydown=e=>{const k=e.key.toLowerCase();
+ if(k=='escape'){menu();return}
+ if(k=='i'){ov=='bag'?cancel():bagView();return}
+ if(k=='q'){cancel();return}
+ if(map[k]){if(k==' '||k.startsWith('arrow'))e.preventDefault();if(ov)return;K[map[k]]=1;if(map[k]=='e'&&!e.repeat)act()}};
+onkeyup=e=>{const m=map[e.key.toLowerCase()];if(m)K[m]=0};
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;
+ b.onpointerdown=e=>{e.preventDefault();if(ov)return;K[k]=1;if(k=='e')act()};
+ b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
+
+/* ===== fases ===== */
+function start(i){G={d:DEST[i],score:0,col:[],cam:0};load(0);hide()}
+function load(i){const s=G.d.fases[i];G.f=i;G.s=s;G.nx=L-180;
+ if(s.out&&(i==0||!G.d.fases[i-1].out))setTimeout(()=>toast('🏙️ Parte 2: explore a cidade!'),300);
+ G.p={x:60,y:GR-64,w:30,h:64,vx:0,vy:0,g:1,cr:0,f:1};
+ G.b=[];for(let k=0;k<6;k++){const x=520+k*320;G.b.push(k%2?{x,y:GR-200,w:110,h:152,bar:1}:{x,y:GR-44-(k%3)*6,w:50,h:44+(k%3)*6})}
+ G.it=s.w.map((w,j)=>({x:680+j*320,y:GR-(j%2?130:50),w,got:0}))}
+const hit=r=>G.b.find(b=>r.x<b.x+b.w&&r.x+r.w>b.x&&r.y<b.y+b.h&&r.y+r.h>b.y);
+
+function step(){const P=G.p,sp=P.cr?1.6:K.run?5.2:3,ax=(K.r?1:0)-(K.l?1:0);
+ P.vx=ax*sp;if(ax)P.f=ax;
+ const want=K.s&&P.g;
+ if(want&&!P.cr){P.cr=1;P.y+=28;P.h=36}
+ else if(!want&&P.cr&&!hit({x:P.x,y:P.y-28,w:P.w,h:64})){P.cr=0;P.y-=28;P.h=64}
+ if(K.j&&P.g&&!P.cr){P.vy=-13;P.g=0}
+ P.vy+=.65;
+ P.x+=P.vx;let b=hit(P);if(b)P.x=P.vx>0?b.x-P.w:b.x+b.w;
+ P.x=Math.max(0,Math.min(L-P.w,P.x));
+ P.y+=P.vy;P.g=0;b=hit(P);
+ if(b){if(P.vy>0){P.y=b.y-P.h;P.g=1}else P.y=b.y+b.h;P.vy=0}
+ if(P.y+P.h>=GR){P.y=GR-P.h;P.vy=0;P.g=1}
+ G.it.forEach(it=>{if(!it.got&&Math.abs(P.x+15-it.x)<55&&Math.abs(P.y+P.h/2-it.y)<45){
+  it.got=1;bag[it.w[0]]=it.w[1];sv();if(!G.col.includes(it.w))G.col.push(it.w);G.score+=10;toast("🎒 "+it.w[0]+" = "+it.w[1])}});
+ G.cam=Math.max(0,Math.min(L-W,P.x-380))}
+function act(){if(G&&!ov&&Math.abs(G.p.x-G.nx)<110)mission()}
+
+/* ===== desenho ===== */
+function draw(){const cam=G.cam,s=G.s,P=G.p;
+ X.fillStyle=G.d.sky;X.fillRect(0,0,W,H);
+ X.fillStyle='rgba(255,255,255,.75)';
+ for(let i=0;i<7;i++){const x=((i*330-cam*.3)%(W+200)+W+200)%(W+200)-100;X.beginPath();X.ellipse(x,60+(i%3)*40,70,20,0,0,7);X.fill()}
+ X.font='34px serif';X.textBaseline='bottom';X.textAlign='center';
+ X.fillText('✈️',((T*.6-cam*.2)%(W+100)+W+100)%(W+100)-50,130);
+ if(!s.out){X.fillStyle='#f3eee2';X.fillRect(0,170,W,GR-170)}
+ if(s.bg){X.font='150px serif';X.textBaseline='bottom';X.fillText(s.bg,W-200-cam*.25,GR-6)}
+ X.save();X.translate(-cam,0);
+ if(!s.out){X.fillStyle='#e0d9c8';for(let k=0;k<5;k++)X.fillRect(k*600+300,170,26,GR-170)}
+ X.fillStyle=s.out?'#4a5a3f':'#3d4466';X.fillRect(0,GR,L,H-GR);
+ X.fillStyle=s.out?'#5d6f4f':'#4d5580';for(let x=0;x<L;x+=120)X.fillRect(x,GR,60,10);
+ X.fillStyle='#14183a';X.fillRect(100,200,640,86);X.strokeStyle='#ffc83d';X.lineWidth=4;X.strokeRect(100,200,640,86);
+ X.fillStyle='#ffc83d';X.font='bold 24px "Courier New",monospace';X.textBaseline='middle';X.fillText(s.sign,420,243);
+ G.b.forEach(b=>{if(b.bar){X.fillStyle='#d64545';X.fillRect(b.x,b.y,b.w,b.h);X.fillStyle='#fff';
+   for(let k=0;k<b.w;k+=30)X.fillRect(b.x+k,b.y+b.h-18,15,18);
+   X.font='bold 16px sans-serif';X.fillText('AGACHE ⬇',b.x+b.w/2,b.y+b.h-34)}
+  else{X.fillStyle='#8a5a2b';X.fillRect(b.x,b.y,b.w,b.h);X.fillStyle='#5b3a1a';X.fillRect(b.x+b.w/2-4,b.y,8,b.h);X.fillRect(b.x,b.y+8,b.w,6)}});
+ X.font='56px serif';X.textBaseline='bottom';X.fillText(s.npc,G.nx,GR);
+ if(Math.abs(P.x-G.nx)<110){X.fillStyle='#fff';X.fillRect(G.nx-48,GR-112,96,28);X.fillStyle='#14183a';X.font='bold 15px sans-serif';X.textBaseline='middle';X.fillText('E · falar',G.nx,GR-98)}
+ G.it.forEach(it=>{if(it.got)return;const y=it.y+Math.sin(T/15+it.x)*5;
+  X.fillStyle='#fff';X.strokeStyle='#ff9f1c';X.lineWidth=3;X.beginPath();X.roundRect(it.x-52,y-16,104,32,10);X.fill();X.stroke();
+  X.fillStyle='#14183a';X.font='bold 15px sans-serif';X.textBaseline='middle';X.fillText(it.w[0],it.x,y)});
+ X.save();X.translate(P.x+15,P.y+P.h);X.scale(P.f,P.cr?.62:1);
+ const mv=P.g&&(K.l||K.r);X.font='58px serif';X.textBaseline='bottom';X.fillText('🧑‍🎓',0,mv?-Math.abs(Math.sin(T*(K.run?.4:.25)))*6:0);X.restore();
+ X.restore();
+ X.fillStyle='rgba(20,24,58,.78)';X.fillRect(0,0,W,40);X.fillStyle='#fff';X.textAlign='left';X.textBaseline='middle';X.font='bold 17px sans-serif';
+ X.fillText(G.d.n+'  ·  '+(G.f+1)+'/'+G.d.fases.length+' '+(s.out?'🏙️ ':'')+s.l+'  ·  ⭐ '+G.score+'  ·  🎒 '+Object.keys(bag).length,12,20);
+ X.font='13px sans-serif';X.fillStyle='rgba(20,24,58,.8)';X.fillText('A/D mover · Espaço pular · Shift correr · S agachar · E falar · I mochila · Esc menu',12,H-14);
+ X.textAlign='center'}
+
+/* ===== telas ===== */
+function ui(h){K={};$('ui').innerHTML='<div class="box">'+h+'</div>';$('ui').style.display='flex'}
+function hide(){ov=null;$('ui').style.display='none'}
+function cancel(){if(ov&&ov!='title'&&ov!='review')hide()}
+function toast(m){const t=$('t');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',1600)}
+function title(){ov='title';ui('<h2>✈️ Exchange Quest</h2><p>Escolha seu destino, ande pelo aeroporto, converse com as pessoas e guarde as palavras na mochila.</p>'+DEST.map((d,i)=>'<button class="opt" onclick="start('+i+')">'+d.n+'</button>').join('')+'<small>Computador: A/D ou setas, Espaço pula, Shift corre, S ou C agacha, E fala, I mochila, Esc menu, Q cancela.<br>Celular: use os botões na tela.</small>')}
+function menu(){if(ov=='title'||ov=='review'||!G)return;if(ov){hide();return}
+ ov='menu';ui('<h2>⏸️ Menu</h2><button class="opt" onclick="hide()">▶️ Continuar</button><button class="opt" onclick="bagView()">🎒 Mochila</button><button class="opt" onclick="load(G.f);hide()">🔄 Reiniciar fase</button><button class="opt" onclick="title()">🌍 Trocar destino</button>')}
+function bagView(){if(ov&&ov!='menu'&&ov!='bag')return;const e=Object.entries(bag).sort();ov='bag';
+ ui('<h2>🎒 Mochila ('+e.length+' palavras)</h2>'+(e.length?'<div class="grid">'+e.map(x=>'<span><b>'+x[0]+'</b> = '+x[1]+'</span>').join('')+'</div>':'<p>Ainda vazia. Pegue as palavras que flutuam pelo caminho.</p>')+'<button class="opt" onclick="cancel()">Fechar</button>')}
+function mission(){const s=G.s;ov='mission';
+ ui('<h2>'+s.npc+' '+s.l+'</h2><p>'+s.q+'</p>'+sh(s.o.map((t,i)=>[t,i==0])).map(x=>'<button class="opt" onclick="ans(this,'+(x[1]?1:0)+')">'+x[0]+'</button>').join('')+'<small>Q cancela e volta ao jogo.</small>')}
+function ans(el,ok){if(ok){el.classList.add('ok');G.score+=100;setTimeout(next,900)}else{el.classList.add('bad');el.disabled=true;toast('Tente de novo!')}}
+function next(){hide();if(G.f+1>=G.d.fases.length)review();else load(G.f+1)}
+
+/* ===== revisão final ===== */
+function review(){ov='review';const pool=G.col.length>=3?G.col:G.d.fases.flatMap(f=>f.w);qs=sh(pool).slice(0,8);rq=0;rs=0;showQ()}
+function showQ(){if(rq>=qs.length){const n=qs.length;
+  ui('<h2>🏆 Chegou ao destino!</h2><p>Você acertou '+rs+' de '+n+' na revisão e fez '+(G.score+rs*20)+' pontos.</p><button class="opt" onclick="ov=null;bagView()">🎒 Ver mochila</button><button class="opt" onclick="title()">🌍 Outro destino</button>');return}
+ const q=qs[rq],o=sh([q[1],...sh(ALL.filter(x=>x[1]!=q[1])).slice(0,2).map(x=>x[1])]);
+ ui('<small>Revisão '+(rq+1)+'/'+qs.length+'</small><h2>O que significa “'+q[0]+'”?</h2>'+o.map(t=>'<button class="opt" onclick="rAns(this,'+(t==q[1]?1:0)+')">'+t+'</button>').join(''))}
+function rAns(el,ok){document.querySelectorAll('.opt').forEach(b=>b.disabled=true);el.classList.add(ok?'ok':'bad');if(ok)rs++;setTimeout(()=>{rq++;showQ()},800)}
+
+function loop(){T++;if(G){if(!ov)step();draw()}requestAnimationFrame(loop)}
+G={d:DEST[0],score:0,col:[],cam:0};load(0);title();loop();
+</script>
+</body>
+</html>
