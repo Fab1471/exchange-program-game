@@ -1,59 +1,46 @@
 # ✈️ Exchange Program Game
 
-Jogo educativo de inglês para turmas do 6º ao 9º ano. O aluno faz um **intercâmbio**: anda pelo aeroporto, explora a cidade, conversa com as pessoas em inglês e guarda as palavras novas na **mochila**. No final, revisa o vocabulário em um quiz.
+Jogo educativo de inglês para turmas do 6º ao 9º ano. O aluno faz um **intercâmbio**: anda pelo aeroporto e pela cidade, conversa em inglês, ouve a pronúncia das palavras, guarda o vocabulário na **mochila**, ganha **carimbos** no passaporte e revisa no final.
 
-Feito só com HTML, CSS e JavaScript, em um único arquivo. Não precisa instalar nada.
+Link do jogo: `https://fab1471.github.io/exchange-program-game/`
 
 ## ▶️ Como jogar
 
-Abra o link do jogo no navegador (computador ou celular):
-
-`https://fab1471.github.io/exchange-program-game/`
-
 | Ação | Computador | Celular |
 |---|---|---|
-| Andar | A / D ou setas | botões ◀ ▶ |
+| Andar | A / D ou setas | ◀ ▶ |
 | Pular | Espaço, W ou seta para cima | ⬆ |
 | Correr | Shift | ⚡ |
 | Agachar | S, C ou seta para baixo | ⬇ |
 | Falar com a pessoa | E | 💬 |
 | Mochila | I | 🎒 |
-| Menu | Esc | ☰ |
-| Cancelar | Q | — |
+| Som ligado/desligado | M | 🔊 |
+| Menu / Cancelar | Esc / Q | ☰ |
 
-**Objetivo:** pegue as palavras que flutuam pelo caminho, pule as malas, agache sob as placas baixas e converse com a pessoa no fim da fase. Acertando a missão, você segue para o próximo lugar.
+Pegue as palavras (o jogo fala cada uma), pule as caixas, agache sob as placas baixas e converse com a pessoa no fim da fase. Depois de chegar ao país, o aluno **escolhe a ordem** dos lugares.
 
 ## 🌍 Destinos
 
-- 🇬🇧 **Londres:** aeroporto (parte 1) e cidade com metrô, Big Ben, London Eye, Palácio de Buckingham e Tower Bridge (parte 2)
-- 🇦🇺 **Austrália:** chegada, trem e café na praia
-- 🇺🇸 **Nova York:** táxi, hotel e metrô
-- 🇨🇦 **Canadá:** imigração, CN Tower, café e Cataratas do Niágara
-- 🇵🇭 **Filipinas:** chegada, jeepney, mercado e praia de Palawan
+Londres (aeroporto + cidade), Austrália, Nova York, Canadá, Filipinas, Irlanda e Nova Zelândia. Cada lugar tem cenário, obstáculos e música próprios, e os pontos turísticos têm um cartão com texto em inglês e português.
 
-## 🛠️ Como criar novos destinos
+## 📁 Arquivos
 
-No começo do arquivo `index.html`, a lista `DEST` guarda todos os destinos. Cada fase tem:
+- `index.html`: o jogo
+- `dados.js`: destinos, palavras, perguntas e cartões (edite aqui)
+- `img/`: fotos opcionais dos pontos turísticos
 
-- `l`: nome do lugar
-- `sign`: texto da placa
-- `npc`: emoji da pessoa com quem o aluno conversa
-- `w`: 4 palavras, no formato `["inglês","português"]`
-- `q`: pergunta da missão
-- `o`: opções de resposta (**a primeira é sempre a correta**, o jogo embaralha)
-- `out:1` e `bg:"🗼"` (opcionais): deixam a fase ao ar livre, com um desenho grande ao fundo
+### Fotos dos pontos turísticos
 
-Copie uma fase existente, troque os textos e salve.
+Salve a foto em `img/` com o nome do lugar em minúsculas, sem espaços ou símbolos, em `.jpg`. Exemplos: `img/bigben.jpg`, `img/towerbridge.jpg`, `img/londonunderground.jpg`, `img/cntower.jpg`. Se não houver foto, o jogo mostra uma ilustração em emoji. Prefira imagens do Wikimedia Commons com licença livre e guarde o crédito.
 
-## 🚀 Como publicar no GitHub Pages
+## 🛠️ Como criar ou editar fases
 
-1. Envie `index.html` e `README.md` para o repositório.
-2. Vá em **Settings → Pages**.
-3. Em **Build and deployment**, escolha **Deploy from a branch**, branch `main` e pasta `/ (root)`.
-4. Clique em **Save** e aguarde cerca de 1 minuto. O link do jogo aparece no topo da página.
+Em `dados.js`, cada fase tem `l` (lugar), `sign` (placa), `npc`, `w` (4 palavras `["inglês","português"]`), `q` (pergunta), `o` (opções, **a primeira é a correta**). Opcionais: `out:1` e `bg:"🗼"` (ao ar livre, com desenho de fundo), `th` (cenário e música: air, tube, city, river, park, beach, market, cafe, hotel), `free:1` (aluno escolhe a ordem) e `cd` (cartão do ponto turístico).
 
-## 📚 Uso em sala
+## 🎯 Conexão com a BNCC (Língua Inglesa)
 
-- Projete o jogo e jogue em grupos, alternando a vez de cada equipe.
-- Peça que os alunos registrem no caderno as palavras da mochila.
-- Use a revisão final como avaliação rápida de vocabulário.
+Vocabulário em contexto (EF06LI16 e EF06LI17), interação em situações de intercâmbio (EF06LI01), alcance da língua inglesa no mundo (EF06LI24 e EF07LI21) e repertório cultural (EF08LI18). Os 8º e 9º anos podem ganhar missões com futuro, comparativos e verbos modais.
+
+## 🚀 Publicar no GitHub Pages
+
+Envie todos os arquivos (e a pasta `img/`, se usar) ao repositório. Em **Settings → Pages**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)`.
